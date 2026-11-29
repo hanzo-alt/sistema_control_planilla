@@ -5,6 +5,8 @@ import { dirname, resolve } from 'node:path';
 
 import empleadosRouter from './src/routes/empleados.router.js';
 import asistenciasRouter from './src/routes/asistencias.router.js';
+import departamentosRouter from './src/routes/departamentos.route.js';
+import puestosRouter from './src/routes/puesto.route.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -17,6 +19,8 @@ app.use(express.json());
 
 app.use('/api/empleados', empleadosRouter);
 app.use('/api/asistencias', asistenciasRouter);
+app.use('/api/departamentos', departamentosRouter);
+app.use('/api/puestos', puestosRouter);
 
 app.use((req, res) => {
     res.status(404).json({ mensaje: `Ruta no encontrada: ${req.method} ${req.originalUrl}` });

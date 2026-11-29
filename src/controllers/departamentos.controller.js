@@ -161,7 +161,7 @@ export async function eliminarDepartamento(req, res) {
     } catch (error) {
         // Si hay puestos ligados a este departamento, devuelve conflicto (409)
         return responderError(error, res, {
-            referencia: 'No se puede eliminar el departamento porque tiene puestos asociados.'
+            borrado: 'No se puede eliminar el departamento porque tiene puestos asociados.'
         });
     }
 }

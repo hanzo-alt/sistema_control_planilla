@@ -4,7 +4,7 @@ import {
     crearPuesto,
     actualizarPuesto,
     eliminarPuesto
-} from '../controladores/puesto.controlador.js';
+} from '../controllers/puesto.controller.js';
 
 const router = Router();
 

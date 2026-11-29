@@ -197,7 +197,7 @@ export async function eliminarPuesto(req, res) {
         return res.json({ mensaje: 'Puesto eliminado correctamente.' });
     } catch (error) {
         return responderError(error, res, {
-            referencia: 'No se puede eliminar el puesto porque tiene empleados asociados.'
+            borrado: 'No se puede eliminar el puesto porque tiene empleados asociados.'
         });
     }
 }

@@ -4,7 +4,7 @@ import {
     crearDepartamento,
     actualizarDepartamento,
     eliminarDepartamento
-} from '../controladores/departamento.controlador.js';
+} from '../controllers/departamentos.controller.js';
 
 const router = Router();
 

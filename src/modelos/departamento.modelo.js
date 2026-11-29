@@ -1,4 +1,4 @@
-import pool from '../config/db.js'; // Pool de conexiones a MariaDB/MySQL
+import pool from '../config/database.js'; // Pool de conexiones a MariaDB/MySQL
 
 /**
  * Obtiene los departamentos de la tabla `departamento`.
