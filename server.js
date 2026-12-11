@@ -36,5 +36,6 @@ app.use((error, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 3001;
+const HOST = process.env.HOST || '0.0.0.0';
 
-app.listen(PORT, () => console.log(`http://localhost:${PORT}`));
+app.listen(PORT, HOST, () => console.log(`http://${HOST === '0.0.0.0' ? '192.168.24.174' : HOST}:${PORT}`));
