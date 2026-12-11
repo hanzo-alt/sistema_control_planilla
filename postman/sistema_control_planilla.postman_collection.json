@@ -1,16 +1,26 @@
 {
   "info": {
-    "_postman_id": "1619f581-9f52-4336-9b29-921c82671e13",
-    "name": "Sistema Control Planilla - API sin JWT",
-    "description": "Colección completa de pruebas de la API de control de planilla. No usa JWT. Incluye CRUD de departamentos, puestos, empleados y asistencias, más entrada, salida y consulta de asistencias propias. Ejecutar con el Collection Runner en orden para que las variables de id se llenen automáticamente.",
+    "_postman_id": "ae046570-8c19-436d-b733-1b72ac2538ad",
+    "name": "Sistema Control Planilla - API con JWT",
+    "description": "Colección completa de la API de control de planilla. Incluye autenticación JWT, roles, CRUD de catálogos, asistencias, conceptos de nómina y planillas con transacción y rollback. Ejecutar con el Collection Runner en orden para que las variables se llenen automáticamente.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
   },
   "item": [
     {
-      "name": "1. Departamentos",
+      "name": "1. Autenticación",
       "item": [
         {
-          "name": "01 - Listar departamentos",
+          "name": "01 - Login administrador",
           "event": [
             {
               "listen": "test",
@@ -19,6 +29,162 @@
                 "exec": [
                   "pm.test(\"Status 200\", function () {",
                   "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Token recibido\", function () {",
+                  "    pm.expect(body.token).to.be.a(\"string\").and.not.empty;",
+                  "});",
+                  "pm.collectionVariables.set(\"token\", body.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{adminCorreo}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Perfil del administrador",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Rol ADMIN_RRHH\", function () {",
+                  "    pm.expect(body.usuario.rol).to.eql(\"ADMIN_RRHH\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Registrar usuario empleado",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const sufijo = Date.now().toString() + Math.floor(Math.random() * 1000);",
+                  "pm.collectionVariables.set(\"empleadoCorreo\", `empleado.${sufijo}@empresa.com`);",
+                  "pm.collectionVariables.set(\"empleadoPassword\", \"Empleado1234!\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"empleadoUsuarioId\", body.usuario.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/registro",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "registro"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{empleadoCorreo}}\",\n  \"password\": \"{{empleadoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Rechazar petición sin token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test(\"Mensaje de autenticación\", function () {",
+                  "    pm.expect(pm.response.json().mensaje).to.include(\"Authorization\");",
                   "});"
                 ]
               }
@@ -34,6 +200,61 @@
               ],
               "path": [
                 "departamentos"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Departamentos",
+      "item": [
+        {
+          "name": "01 - Listar departamentos (paginado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Respuesta paginada\", function () {",
+                  "    pm.expect(body).to.have.property(\"pagina\", 1);",
+                  "    pm.expect(body).to.have.property(\"limite\", 10);",
+                  "    pm.expect(body.departamentos).to.be.an(\"array\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/departamentos?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "departamentos"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
               ]
             }
           },
@@ -58,7 +279,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/departamentos?buscar=Recursos",
+              "raw": "{{baseUrl}}/departamentos?buscar=Recursos&page=1&limit=5",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -69,6 +290,14 @@
                 {
                   "key": "buscar",
                   "value": "Recursos"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
                 }
               ]
             }
@@ -112,7 +341,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nombre\": \"Ventas {{$timestamp}}\",\n  \"descripcion\": \"Área de ventas\"\n}",
+              "raw": "{\n  \"nombre\": \"Ventas {{$timestamp}}\",\n  \"descripcion\": \"Área de ventas de prueba\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -232,10 +461,10 @@
       ]
     },
     {
-      "name": "2. Puestos",
+      "name": "3. Puestos",
       "item": [
         {
-          "name": "01 - Listar puestos",
+          "name": "01 - Listar puestos (paginado)",
           "event": [
             {
               "listen": "test",
@@ -253,12 +482,22 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/puestos",
+              "raw": "{{baseUrl}}/puestos?page=1&limit=10",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "puestos"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
               ]
             }
           },
@@ -283,7 +522,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/puestos?departamento_id=1&buscar=Analista",
+              "raw": "{{baseUrl}}/puestos?departamento_id=1&buscar=Analista&page=1&limit=5",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -298,6 +537,14 @@
                 {
                   "key": "buscar",
                   "value": "Analista"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
                 }
               ]
             }
@@ -461,10 +708,10 @@
       ]
     },
     {
-      "name": "3. Empleados",
+      "name": "4. Empleados y roles",
       "item": [
         {
-          "name": "01 - Listar empleados",
+          "name": "01 - Listar empleados (paginado)",
           "event": [
             {
               "listen": "test",
@@ -482,12 +729,22 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/empleados",
+              "raw": "{{baseUrl}}/empleados?page=1&limit=10",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "empleados"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
               ]
             }
           },
@@ -512,7 +769,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/empleados?estado=ACTIVO&buscar=Juan",
+              "raw": "{{baseUrl}}/empleados?estado=ACTIVO&buscar=Empleado&page=1&limit=5",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -526,7 +783,15 @@
                 },
                 {
                   "key": "buscar",
-                  "value": "Juan"
+                  "value": "Empleado"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
                 }
               ]
             }
@@ -570,7 +835,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"dni\": \"0801{{$timestamp}}\",\n  \"nombres\": \"Juan\",\n  \"apellidos\": \"Pérez\",\n  \"fecha_ingreso\": \"2026-12-11\",\n  \"salario_base\": 15000,\n  \"puesto_id\": 1\n}",
+              "raw": "{\n  \"dni\": \"08{{$timestamp}}\",\n  \"nombres\": \"Empleado\",\n  \"apellidos\": \"Prueba {{$timestamp}}\",\n  \"fecha_ingreso\": \"2026-12-01\",\n  \"salario_base\": 20000,\n  \"puesto_id\": 1\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -581,7 +846,7 @@
           "response": []
         },
         {
-          "name": "04 - Ver empleado por ID",
+          "name": "04 - Ver empleado por ID (admin)",
           "event": [
             {
               "listen": "test",
@@ -646,7 +911,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"salario_base\": 16000,\n  \"estado\": \"ACTIVO\"\n}",
+              "raw": "{\n  \"salario_base\": 21000\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -655,14 +920,167 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "06 - Vincular cuenta de usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Usuario vinculado\", function () {",
+                  "    pm.expect(String(body.empleado.usuario_id)).to.eql(String(pm.collectionVariables.get(\"empleadoUsuarioId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/empleados/{{empleadoId}}/usuario",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "empleados",
+                "{{empleadoId}}",
+                "usuario"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"usuario_id\": \"{{empleadoUsuarioId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07 - Login empleado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Token de empleado recibido\", function () {",
+                  "    pm.expect(body.token).to.be.a(\"string\").and.not.empty;",
+                  "    pm.expect(body.usuario.rol).to.eql(\"EMPLEADO\");",
+                  "    pm.expect(String(body.usuario.empleado_id)).to.eql(String(pm.collectionVariables.get(\"empleadoId\")));",
+                  "});",
+                  "pm.collectionVariables.set(\"empleadoToken\", body.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"correo\": \"{{empleadoCorreo}}\",\n  \"password\": \"{{empleadoPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "08 - Ver empleado propio (rol EMPLEADO)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Expediente propio\", function () {",
+                  "    pm.expect(String(body.empleado.id)).to.eql(String(pm.collectionVariables.get(\"empleadoId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/empleados/{{empleadoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "empleados",
+                "{{empleadoId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empleadoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
         }
       ]
     },
     {
-      "name": "4. Asistencias",
+      "name": "5. Asistencias",
       "item": [
         {
-          "name": "01 - Listar asistencias",
+          "name": "01 - Listar asistencias (paginado)",
           "event": [
             {
               "listen": "test",
@@ -680,12 +1098,22 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/asistencias",
+              "raw": "{{baseUrl}}/asistencias?page=1&limit=10",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "asistencias"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
               ]
             }
           },
@@ -710,7 +1138,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/asistencias?empleado_id=%7B%7BempleadoId%7D%7D&fecha_desde=2026-12-01&fecha_hasta=2026-12-31",
+              "raw": "{{baseUrl}}/asistencias?empleado_id={{empleadoId}}&fecha_desde=2026-12-01&fecha_hasta=2026-12-31&page=1&limit=5",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -729,6 +1157,14 @@
                 {
                   "key": "fecha_hasta",
                   "value": "2026-12-31"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
                 }
               ]
             }
@@ -859,7 +1295,7 @@
           "response": []
         },
         {
-          "name": "06 - Eliminar asistencia",
+          "name": "06 - Eliminar asistencia de prueba",
           "event": [
             {
               "listen": "test",
@@ -890,7 +1326,7 @@
           "response": []
         },
         {
-          "name": "07 - Registrar entrada",
+          "name": "07 - Registrar entrada (autoservicio)",
           "event": [
             {
               "listen": "test",
@@ -909,12 +1345,7 @@
           ],
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [],
             "url": {
               "raw": "{{baseUrl}}/asistencias/entrada",
               "host": [
@@ -925,20 +1356,21 @@
                 "entrada"
               ]
             },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"empleado_id\": {{empleadoId}}\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empleadoToken}}",
+                  "type": "string"
                 }
-              }
+              ]
             }
           },
           "response": []
         },
         {
-          "name": "08 - Registrar salida",
+          "name": "08 - Registrar salida (autoservicio)",
           "event": [
             {
               "listen": "test",
@@ -954,7 +1386,12 @@
           ],
           "request": {
             "method": "PATCH",
-            "header": [],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{baseUrl}}/asistencias/{{asistenciaId}}/salida",
               "host": [
@@ -965,12 +1402,92 @@
                 "{{asistenciaId}}",
                 "salida"
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"hora_salida\": \"2026-12-11 18:30:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empleadoToken}}",
+                  "type": "string"
+                }
+              ]
             }
           },
           "response": []
         },
         {
-          "name": "09 - Mis asistencias",
+          "name": "09 - Mis asistencias (rol EMPLEADO)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Historial propio\", function () {",
+                  "    pm.expect(String(body.empleado.id)).to.eql(String(pm.collectionVariables.get(\"empleadoId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/asistencias/mias?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "asistencias",
+                "mias"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empleadoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "6. Conceptos de nómina",
+      "item": [
+        {
+          "name": "01 - Listar conceptos de nómina",
           "event": [
             {
               "listen": "test",
@@ -988,26 +1505,817 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/asistencias/mias?empleado_id=%7B%7BempleadoId%7D%7D&fecha_desde=2026-12-01&fecha_hasta=2026-12-31",
+              "raw": "{{baseUrl}}/conceptos-nomina?page=1&limit=10",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "asistencias",
-                "mias"
+                "conceptos-nomina"
               ],
               "query": [
                 {
-                  "key": "empleado_id",
-                  "value": "{{empleadoId}}"
+                  "key": "page",
+                  "value": "1"
                 },
                 {
-                  "key": "fecha_desde",
-                  "value": "2026-12-01"
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Crear concepto de nómina",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"conceptoId\", body.concepto.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/conceptos-nomina",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "conceptos-nomina"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Bono de prueba {{$timestamp}}\",\n  \"tipo\": \"PERCEPCION\",\n  \"tipo_calculo\": \"FIJO\",\n  \"valor\": 250\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Ver concepto por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/conceptos-nomina/{{conceptoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "conceptos-nomina",
+                "{{conceptoId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Actualizar concepto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/conceptos-nomina/{{conceptoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "conceptos-nomina",
+                "{{conceptoId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"valor\": 300\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05 - Eliminar concepto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/conceptos-nomina/{{conceptoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "conceptos-nomina",
+                "{{conceptoId}}"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "7. Planillas y transacción",
+      "item": [
+        {
+          "name": "01 - Crear planilla",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"planillaId\", body.planilla.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/planillas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "planillas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo_periodo\": \"PLAN-{{$timestamp}}\",\n  \"fecha_inicio\": \"2026-12-01\",\n  \"fecha_fin\": \"2026-12-31\",\n  \"fecha_pago\": \"2026-12-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Listar planillas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/planillas?page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "planillas"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
                 },
                 {
-                  "key": "fecha_hasta",
-                  "value": "2026-12-31"
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Ver planilla por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/planillas/{{planillaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "planillas",
+                "{{planillaId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "04 - Crear deducción temporal para probar rollback",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.collectionVariables.set(\"conceptoRollbackId\", body.concepto.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/conceptos-nomina",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "conceptos-nomina"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Deducción rollback {{$timestamp}}\",\n  \"tipo\": \"DEDUCCION\",\n  \"tipo_calculo\": \"FIJO\",\n  \"valor\": 999999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "05 - Calcular planilla con rollback (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "",
+                  "pm.test(\"Mensaje de rollback\", function () {",
+                  "    pm.expect(pm.response.json().mensaje).to.include(\"revertido\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/planillas/{{planillaId}}/calcular",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "planillas",
+                "{{planillaId}}",
+                "calcular"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "06 - Verificar que no quedaron detalles",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Rollback sin detalles\", function () {",
+                  "    pm.expect(body.detalles).to.be.an(\"array\").that.is.empty;",
+                  "    pm.expect(body.resumen.empleados).to.eql(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/planillas/{{planillaId}}/reporte",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "planillas",
+                "{{planillaId}}",
+                "reporte"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "07 - Eliminar deducción temporal",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/conceptos-nomina/{{conceptoRollbackId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "conceptos-nomina",
+                "{{conceptoRollbackId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "08 - Calcular planilla correctamente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Empleados procesados\", function () {",
+                  "    pm.expect(body.resumen.empleados_procesados).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/planillas/{{planillaId}}/calcular",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "planillas",
+                "{{planillaId}}",
+                "calcular"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "09 - Reporte de planilla",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Reporte con detalles\", function () {",
+                  "    pm.expect(body.resumen.empleados).to.be.at.least(1);",
+                  "    pm.expect(body.detalles.length).to.be.at.least(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/planillas/{{planillaId}}/reporte",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "planillas",
+                "{{planillaId}}",
+                "reporte"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10 - Colilla del empleado (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Colilla con salario neto\", function () {",
+                  "    pm.expect(body.detalle.salario_neto).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/planillas/{{planillaId}}/colilla/{{empleadoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "planillas",
+                "{{planillaId}}",
+                "colilla",
+                "{{empleadoId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "11 - Colilla propia (rol EMPLEADO)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/planillas/{{planillaId}}/colilla/{{empleadoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "planillas",
+                "{{planillaId}}",
+                "colilla",
+                "{{empleadoId}}"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empleadoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "12 - Cerrar planilla",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "const body = pm.response.json();",
+                  "pm.test(\"Planilla cerrada\", function () {",
+                  "    pm.expect(body.resumen.estado).to.eql(\"CERRADA\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/planillas/{{planillaId}}/cerrar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "planillas",
+                "{{planillaId}}",
+                "cerrar"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "13 - Recalcular planilla cerrada (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/planillas/{{planillaId}}/calcular",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "planillas",
+                "{{planillaId}}",
+                "calcular"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "8. Seguridad 401/403",
+      "item": [
+        {
+          "name": "01 - Empleado intenta ver departamentos (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/departamentos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "departamentos"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empleadoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "02 - Empleado intenta crear planilla (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/planillas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "planillas"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo_periodo\": \"NO-AUTORIZADO\",\n  \"fecha_inicio\": \"2026-12-01\",\n  \"fecha_fin\": \"2026-12-31\",\n  \"fecha_pago\": \"2026-12-31\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empleadoToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "03 - Empleado intenta ver colilla ajena (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/planillas/{{planillaId}}/colilla/999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "planillas",
+                "{{planillaId}}",
+                "colilla",
+                "999999"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{empleadoToken}}",
+                  "type": "string"
                 }
               ]
             }
@@ -1017,10 +2325,10 @@
       ]
     },
     {
-      "name": "5. Limpieza",
+      "name": "9. Limpieza",
       "item": [
         {
-          "name": "01 - Eliminar asistencia de entrada",
+          "name": "01 - Eliminar asistencia de autoservicio",
           "event": [
             {
               "listen": "test",
@@ -1051,7 +2359,7 @@
           "response": []
         },
         {
-          "name": "02 - Eliminar empleado de prueba",
+          "name": "02 - Desactivar empleado de prueba",
           "event": [
             {
               "listen": "test",
@@ -1066,17 +2374,32 @@
             }
           ],
           "request": {
-            "method": "DELETE",
-            "header": [],
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
-              "raw": "{{baseUrl}}/empleados/{{empleadoId}}",
+              "raw": "{{baseUrl}}/empleados/{{empleadoId}}/estado",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "empleados",
-                "{{empleadoId}}"
+                "{{empleadoId}}",
+                "estado"
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estado\": \"INACTIVO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "response": []
@@ -1091,23 +2414,73 @@
       "type": "string"
     },
     {
+      "key": "adminCorreo",
+      "value": "admin@empresa.com",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "Admin1234!",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "empleadoToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "empleadoCorreo",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "empleadoPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "empleadoUsuarioId",
+      "value": "",
+      "type": "string"
+    },
+    {
       "key": "departamentoId",
-      "value": "1",
+      "value": "",
       "type": "string"
     },
     {
       "key": "puestoId",
-      "value": "1",
+      "value": "",
       "type": "string"
     },
     {
       "key": "empleadoId",
-      "value": "1",
+      "value": "",
       "type": "string"
     },
     {
       "key": "asistenciaId",
-      "value": "1",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "conceptoId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "conceptoRollbackId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "planillaId",
+      "value": "",
       "type": "string"
     }
   ]
