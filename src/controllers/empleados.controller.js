@@ -1,10 +1,16 @@
 import {
     listarEmpleados,
     obtenerEmpleadoPorId,
+    obtenerEmpleadoPorUsuarioId,
     crearEmpleado as crearEmpleadoEnModelo,
     actualizarEmpleado as actualizarEmpleadoEnModelo,
     eliminarEmpleado as eliminarEmpleadoEnModelo
 } from '../modelos/empleado.modelo.js';
+import { buscarUsuarioPorId } from '../modelos/usuario.modelo.js';
+import {
+    parsearPaginacion,
+    respuestaPaginada
+} from '../utils/validacion.js';
 
 const ESTADOS_VALIDOS = ['ACTIVO', 'INACTIVO'];
 const MAX_SALARIO = 999999.99;
@@ -206,6 +212,16 @@ export async function mostrarEmpleados(req, res) {
                 return res.status(400).json({ mensaje: 'El id del empleado no es válido.' });
             }
 
+            // Un empleado solo puede consultar su propio expediente.
+            if (req.usuario?.rol === 'EMPLEADO') {
+                const propio = await obtenerEmpleadoPorUsuarioId(req.usuario.id);
+                if (!propio || String(propio.id) !== String(id)) {
+                    return res.status(403).json({
+                        mensaje: 'Solo puede consultar su propio expediente.'
+                    });
+                }
+            }
+
             const empleado = await obtenerEmpleadoPorId(id);
             if (!empleado) {
                 return res.status(404).json({ mensaje: 'Empleado no encontrado.' });
@@ -214,7 +230,15 @@ export async function mostrarEmpleados(req, res) {
             return res.json({ empleado });
         }
 
-        const filtros = {};
+        const paginacion = parsearPaginacion(req.query);
+        if (paginacion.error) {
+            return res.status(400).json({ mensaje: paginacion.error });
+        }
+
+        const filtros = {
+            limite: paginacion.limite,
+            offset: paginacion.offset
+        };
 
         if (req.query.estado !== undefined) {
             const estado = String(req.query.estado).trim().toUpperCase();
@@ -256,12 +280,11 @@ export async function mostrarEmpleados(req, res) {
             if (buscar) filtros.buscar = buscar;
         }
 
-        const empleados = await listarEmpleados(filtros);
+        const { datos, total } = await listarEmpleados(filtros);
 
-        return res.json({
-            total: empleados.length,
-            empleados
-        });
+        return res.json(
+            respuestaPaginada('empleados', datos, total, paginacion.pagina, paginacion.limite)
+        );
     } catch (error) {
         return responderError(error, res);
     }
@@ -332,6 +355,95 @@ export async function actualizarEmpleado(req, res) {
         });
     } catch (error) {
         return responderError(error, res);
+    }
+}
+
+/**
+ * PATCH /api/empleados/:id/estado
+ * Activa o desactiva laboralmente al empleado sin borrar su historial.
+ */
+export async function cambiarEstadoEmpleado(req, res) {
+    const id = parsearId(req.params.id);
+    if (!id) {
+        return res.status(400).json({ mensaje: 'El id del empleado no es válido.' });
+    }
+
+    const estado = String(req.body?.estado ?? '').trim().toUpperCase();
+    if (!ESTADOS_VALIDOS.includes(estado)) {
+        return res.status(400).json({
+            mensaje: `El estado debe ser ${ESTADOS_VALIDOS.join(' o ')}.`
+        });
+    }
+
+    try {
+        const existente = await obtenerEmpleadoPorId(id);
+        if (!existente) {
+            return res.status(404).json({ mensaje: 'Empleado no encontrado.' });
+        }
+
+        await actualizarEmpleadoEnModelo(id, { estado });
+        const empleado = await obtenerEmpleadoPorId(id);
+
+        return res.json({
+            mensaje: 'Estado del empleado actualizado correctamente.',
+            empleado
+        });
+    } catch (error) {
+        return responderError(error, res);
+    }
+}
+
+/**
+ * PATCH /api/empleados/:id/usuario
+ * Vincula (o desvincula) una cuenta de usuario al empleado.
+ * Solo ADMIN_RRHH. Se usa para habilitar el autoservicio del rol EMPLEADO.
+ */
+export async function vincularUsuario(req, res) {
+    const id = parsearId(req.params.id);
+    if (!id) {
+        return res.status(400).json({ mensaje: 'El id del empleado no es válido.' });
+    }
+
+    if (!Object.prototype.hasOwnProperty.call(req.body ?? {}, 'usuario_id')) {
+        return res.status(400).json({ mensaje: 'El campo usuario_id es obligatorio (puede ser null).' });
+    }
+
+    let usuarioId = null;
+    if (req.body.usuario_id !== null && req.body.usuario_id !== '') {
+        usuarioId = parsearId(req.body.usuario_id);
+        if (!usuarioId) {
+            return res.status(400).json({
+                mensaje: 'El usuario_id debe ser un identificador numérico válido o null.'
+            });
+        }
+    }
+
+    try {
+        const existente = await obtenerEmpleadoPorId(id);
+        if (!existente) {
+            return res.status(404).json({ mensaje: 'Empleado no encontrado.' });
+        }
+
+        if (usuarioId) {
+            const usuario = await buscarUsuarioPorId(usuarioId);
+            if (!usuario) {
+                return res.status(404).json({ mensaje: 'Usuario no encontrado.' });
+            }
+        }
+
+        await actualizarEmpleadoEnModelo(id, { usuarioId });
+        const empleado = await obtenerEmpleadoPorId(id);
+
+        return res.json({
+            mensaje: usuarioId
+                ? 'Cuenta vinculada al empleado correctamente.'
+                : 'Cuenta desvinculada del empleado correctamente.',
+            empleado
+        });
+    } catch (error) {
+        return responderError(error, res, {
+            duplicado: 'Ese usuario ya está vinculado a otro empleado.'
+        });
     }
 }
 

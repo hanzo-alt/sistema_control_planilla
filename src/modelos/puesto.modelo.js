@@ -1,35 +1,58 @@
 import pool from '../config/database.js';
 
+const DESDE_PUESTO = `
+    FROM puesto p
+    INNER JOIN departamento d ON p.departamento_id = d.id
+`;
+
 /**
  * Lista los puestos uniendo `puesto` con `departamento`
- * muestra también el nombre del departamento al que pertenece cada puesto.
+ * y muestra también el nombre del departamento al que pertenece cada puesto.
+ * Devuelve { datos, total } para que el controlador pueda paginar.
  */
-export async function listarPuestos(filtros = {}) {
-    let sql = `
-        SELECT p.id, p.nombre, p.salario_base_ref, p.departamento_id,
-               d.nombre AS departamento_nombre
-        FROM puesto p
-        INNER JOIN departamento d ON p.departamento_id = d.id
-        WHERE 1=1
-    `;
+export async function listarPuestos({
+    departamentoId,
+    buscar,
+    limite = 20,
+    offset = 0
+} = {}) {
+    const condiciones = [];
     const params = [];
 
     // Filtro por departamento_id
-    if (filtros.departamentoId) {
-        sql += ' AND p.departamento_id = ?';
-        params.push(filtros.departamentoId);
+    if (departamentoId) {
+        condiciones.push('p.departamento_id = ?');
+        params.push(departamentoId);
     }
 
     // Búsqueda por nombre de puesto o nombre de departamento
-    if (filtros.buscar) {
-        sql += ' AND (p.nombre LIKE ? OR d.nombre LIKE ?)';
-        const term = `%${filtros.buscar}%`;
+    if (buscar) {
+        condiciones.push('(p.nombre LIKE ? OR d.nombre LIKE ?)');
+        const term = `%${buscar}%`;
         params.push(term, term);
     }
 
-    sql += ' ORDER BY p.id ASC';
-    const [filas] = await pool.query(sql, params);
-    return filas;
+    const where = condiciones.length > 0 ? `WHERE ${condiciones.join(' AND ')}` : '';
+
+    const [conteo] = await pool.execute(
+        `SELECT COUNT(*) AS total ${DESDE_PUESTO} ${where}`,
+        params
+    );
+
+    const [filas] = await pool.execute(
+        `SELECT p.id, p.nombre, p.salario_base_ref, p.departamento_id,
+                d.nombre AS departamento_nombre
+         ${DESDE_PUESTO}
+         ${where}
+         ORDER BY p.id ASC
+         LIMIT ? OFFSET ?`,
+        [...params, limite, offset]
+    );
+
+    return {
+        datos: filas,
+        total: Number(conteo[0].total)
+    };
 }
 
 /**

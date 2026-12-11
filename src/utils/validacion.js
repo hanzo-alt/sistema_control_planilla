@@ -33,6 +33,51 @@ export function normalizarFecha(valor) {
 }
 
 /**
+ * Valida los parámetros page y limit de la URL.
+ * Acepta también los alias pagina y limite.
+ * Devuelve { pagina, limite, offset } o { error }.
+ */
+export function parsearPaginacion(query = {}, {
+    limitePorDefecto = 20,
+    limiteMaximo = 100
+} = {}) {
+    const paginaTexto = query.page ?? query.pagina;
+    const limiteTexto = query.limit ?? query.limite;
+
+    const pagina = paginaTexto === undefined ? 1 : Number(paginaTexto);
+    const limite = limiteTexto === undefined ? limitePorDefecto : Number(limiteTexto);
+
+    if (!Number.isInteger(pagina) || pagina < 1) {
+        return { error: 'El parámetro page debe ser un entero mayor o igual a 1.' };
+    }
+
+    if (!Number.isInteger(limite) || limite < 1 || limite > limiteMaximo) {
+        return {
+            error: `El parámetro limit debe ser un entero entre 1 y ${limiteMaximo}.`
+        };
+    }
+
+    return {
+        pagina,
+        limite,
+        offset: (pagina - 1) * limite
+    };
+}
+
+/**
+ * Arma la respuesta estándar de un listado paginado.
+ */
+export function respuestaPaginada(nombreColeccion, datos, total, pagina, limite) {
+    return {
+        total,
+        pagina,
+        limite,
+        totalPaginas: total === 0 ? 0 : Math.ceil(total / limite),
+        [nombreColeccion]: datos
+    };
+}
+
+/**
  * Valida una fecha y hora YYYY-MM-DD HH:mm[:ss] (también acepta la T).
  * Devuelve la fecha en formato MySQL: YYYY-MM-DD HH:mm:ss.
  */

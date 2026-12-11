@@ -4,55 +4,67 @@ import pool from '../config/database.js';
  * Campos que se devuelven en todas las consultas de empleado.
  * Incluye el puesto, el departamento y el usuario asociado.
  */
-const SELECT_EMPLEADO = `
-    SELECT
-        e.id,
-        e.dni,
-        e.nombres,
-        e.apellidos,
-        e.fecha_ingreso,
-        e.salario_base,
-        e.estado,
-        e.puesto_id,
-        p.nombre AS puesto,
-        p.departamento_id,
-        d.nombre AS departamento,
-        e.usuario_id,
-        u.correo AS usuario_correo,
-        e.created_at,
-        e.updated_at
+const CAMPOS_EMPLEADO = `
+    e.id,
+    e.dni,
+    e.nombres,
+    e.apellidos,
+    e.fecha_ingreso,
+    e.salario_base,
+    e.estado,
+    e.puesto_id,
+    p.nombre AS puesto,
+    p.departamento_id,
+    d.nombre AS departamento,
+    e.usuario_id,
+    u.correo AS usuario_correo,
+    e.created_at,
+    e.updated_at
+`;
+
+const DESDE_EMPLEADO = `
     FROM empleado e
     INNER JOIN puesto p ON p.id = e.puesto_id
     INNER JOIN departamento d ON d.id = p.departamento_id
     LEFT JOIN usuario u ON u.id = e.usuario_id
 `;
 
+const SELECT_EMPLEADO = `SELECT ${CAMPOS_EMPLEADO} ${DESDE_EMPLEADO}`;
+
 /**
- * Lista empleados con filtros opcionales.
+ * Lista empleados con filtros opcionales y paginación.
  * Los filtros se agregan con marcadores ? (RNF-04).
+ * Devuelve { datos, total } para que el controlador pueda paginar.
  */
-export async function listarEmpleados(filtros = {}) {
+export async function listarEmpleados({
+    estado,
+    puestoId,
+    departamentoId,
+    buscar,
+    limite = 20,
+    offset = 0
+} = {}) {
     const condiciones = [];
     const valores = [];
 
-    if (filtros.estado) {
+    if (estado) {
         condiciones.push('e.estado = ?');
-        valores.push(filtros.estado);
+        valores.push(estado);
     }
 
-    if (filtros.puestoId) {
+    if (puestoId) {
         condiciones.push('e.puesto_id = ?');
-        valores.push(filtros.puestoId);
+        valores.push(puestoId);
     }
 
-    if (filtros.departamentoId) {
+    if (departamentoId) {
         condiciones.push('p.departamento_id = ?');
-        valores.push(filtros.departamentoId);
+        valores.push(departamentoId);
     }
 
-    if (filtros.buscar) {
+    if (buscar) {
         condiciones.push("(e.dni LIKE ? OR CONCAT(e.nombres, ' ', e.apellidos) LIKE ?)");
-        const patron = `%${filtros.buscar}%`;
+        const patron = `%${buscar}%`;
         valores.push(patron, patron);
     }
 
@@ -60,12 +72,23 @@ export async function listarEmpleados(filtros = {}) {
         ? `WHERE ${condiciones.join(' AND ')}`
         : '';
 
-    const [filas] = await pool.execute(
-        `${SELECT_EMPLEADO} ${where} ORDER BY e.id ASC`,
+    const [conteo] = await pool.execute(
+        `SELECT COUNT(*) AS total ${DESDE_EMPLEADO} ${where}`,
         valores
     );
 
-    return filas;
+    const [filas] = await pool.execute(
+        `${SELECT_EMPLEADO}
+         ${where}
+         ORDER BY e.id ASC
+         LIMIT ? OFFSET ?`,
+        [...valores, limite, offset]
+    );
+
+    return {
+        datos: filas,
+        total: Number(conteo[0].total)
+    };
 }
 
 /**
@@ -79,6 +102,19 @@ export async function obtenerEmpleadoPorId(id) {
     );
 
     return filas[0];
+}
+
+/**
+ * Obtiene el empleado vinculado a una cuenta de usuario.
+ * Se usa para las rutas de autoservicio del rol EMPLEADO.
+ */
+export async function obtenerEmpleadoPorUsuarioId(usuarioId) {
+    const [filas] = await pool.execute(
+        `${SELECT_EMPLEADO} WHERE e.usuario_id = ? LIMIT 1`,
+        [usuarioId]
+    );
+
+    return filas[0] ?? null;
 }
 
 /**

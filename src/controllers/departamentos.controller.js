@@ -5,7 +5,11 @@ import {
     actualizarDepartamento as actualizarDepartamentoEnModelo,
     eliminarDepartamento as eliminarDepartamentoEnModelo
 } from '../modelos/departamento.modelo.js';
-import { parsearId } from '../utils/validacion.js'; // Valida que el ID sea entero positivo
+import {
+    parsearId,
+    parsearPaginacion,
+    respuestaPaginada
+} from '../utils/validacion.js';
 import { responderError } from '../utils/errores.js';   // Formatea errores HTTP y SQL
 
 /**
@@ -61,12 +65,31 @@ export async function mostrarDepartamentos(req, res) {
             return res.json({ departamento });
         }
 
-        // Si no hay `:id`, listamos todos los departamentos
-        const departamentos = await listarDepartamentosEnModelo(req.query.buscar);
-        return res.json({
-            total: departamentos.length,
-            departamentos
+        // Si no hay `:id`, listamos los departamentos con paginación.
+        const paginacion = parsearPaginacion(req.query);
+        if (paginacion.error) {
+            return res.status(400).json({ mensaje: paginacion.error });
+        }
+
+        const buscar = req.query.buscar !== undefined
+            ? String(req.query.buscar).trim()
+            : '';
+
+        if (buscar.length > 60) {
+            return res.status(400).json({
+                mensaje: 'El filtro buscar no puede superar los 60 caracteres.'
+            });
+        }
+
+        const { datos, total } = await listarDepartamentosEnModelo({
+            buscar,
+            limite: paginacion.limite,
+            offset: paginacion.offset
         });
+
+        return res.json(
+            respuestaPaginada('departamentos', datos, total, paginacion.pagina, paginacion.limite)
+        );
     } catch (error) {
         return responderError(error, res);
     }

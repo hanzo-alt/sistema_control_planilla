@@ -8,11 +8,16 @@ import {
     actualizarAsistencia as actualizarAsistenciaEnModelo,
     eliminarAsistencia as eliminarAsistenciaEnModelo
 } from '../modelos/asistencia.modelo.js';
-import { obtenerEmpleadoPorId } from '../modelos/empleado.modelo.js';
+import {
+    obtenerEmpleadoPorId,
+    obtenerEmpleadoPorUsuarioId
+} from '../modelos/empleado.modelo.js';
 import {
     parsearId,
     normalizarFecha,
-    normalizarFechaHora
+    normalizarFechaHora,
+    parsearPaginacion,
+    respuestaPaginada
 } from '../utils/validacion.js';
 import { calcularHoras, fechaHoraActual } from '../services/jornada.service.js';
 import { responderError } from '../utils/errores.js';
@@ -110,10 +115,27 @@ export async function mostrarAsistencias(req, res) {
                 return res.status(404).json({ mensaje: 'Asistencia no encontrada.' });
             }
 
+            if (req.usuario?.rol === 'EMPLEADO') {
+                const propio = await obtenerEmpleadoPorUsuarioId(req.usuario.id);
+                if (!propio || String(propio.id) !== String(asistencia.empleado_id)) {
+                    return res.status(403).json({
+                        mensaje: 'Solo puede consultar sus propias asistencias.'
+                    });
+                }
+            }
+
             return res.json({ asistencia });
         }
 
-        const filtros = {};
+        const paginacion = parsearPaginacion(req.query);
+        if (paginacion.error) {
+            return res.status(400).json({ mensaje: paginacion.error });
+        }
+
+        const filtros = {
+            limite: paginacion.limite,
+            offset: paginacion.offset
+        };
 
         if (req.query.empleado_id !== undefined) {
             const empleadoId = String(req.query.empleado_id).trim();
@@ -165,12 +187,11 @@ export async function mostrarAsistencias(req, res) {
             });
         }
 
-        const asistencias = await listarAsistencias(filtros);
+        const { datos, total } = await listarAsistencias(filtros);
 
-        return res.json({
-            total: asistencias.length,
-            asistencias
-        });
+        return res.json(
+            respuestaPaginada('asistencias', datos, total, paginacion.pagina, paginacion.limite)
+        );
     } catch (error) {
         return responderError(error, res);
     }
@@ -284,18 +305,31 @@ export async function eliminarAsistencia(req, res) {
 /**
  * POST /api/asistencias/entrada
  * Registra la entrada del empleado con la fecha y hora actuales.
- * Mientras no exista JWT, el empleado se envía en el body.
+ * - EMPLEADO: usa el empleado vinculado a su cuenta (JWT).
+ * - ADMIN_RRHH: debe enviar empleado_id en el body.
  */
 export async function registrarEntrada(req, res) {
-    const empleadoId = String(req.body?.empleado_id ?? '').trim();
-
-    if (!empleadoId || !/^\d+$/.test(empleadoId) || empleadoId === '0') {
-        return res.status(400).json({
-            mensaje: 'El campo empleado_id es obligatorio y debe ser un identificador numérico válido.'
-        });
-    }
-
     try {
+        let empleadoId;
+
+        if (req.usuario.rol === 'EMPLEADO') {
+            const propio = await obtenerEmpleadoPorUsuarioId(req.usuario.id);
+            if (!propio) {
+                return res.status(403).json({
+                    mensaje: 'La cuenta no está vinculada a un empleado. Contacte a Recursos Humanos.'
+                });
+            }
+            empleadoId = String(propio.id);
+        } else {
+            empleadoId = String(req.body?.empleado_id ?? '').trim();
+
+            if (!empleadoId || !/^\d+$/.test(empleadoId) || empleadoId === '0') {
+                return res.status(400).json({
+                    mensaje: 'El campo empleado_id es obligatorio y debe ser un identificador numérico válido.'
+                });
+            }
+        }
+
         const empleado = await obtenerEmpleadoPorId(empleadoId);
         if (!empleado) {
             return res.status(404).json({ mensaje: 'Empleado no encontrado.' });
@@ -346,6 +380,15 @@ export async function marcarSalida(req, res) {
             return res.status(404).json({ mensaje: 'Asistencia no encontrada.' });
         }
 
+        if (req.usuario.rol === 'EMPLEADO') {
+            const propio = await obtenerEmpleadoPorUsuarioId(req.usuario.id);
+            if (!propio || String(propio.id) !== String(asistencia.empleado_id)) {
+                return res.status(403).json({
+                    mensaje: 'Solo puede registrar la salida de sus propias asistencias.'
+                });
+            }
+        }
+
         if (asistencia.hora_salida) {
             return res.status(409).json({
                 mensaje: 'Esta asistencia ya tiene una hora de salida registrada.'
@@ -392,17 +435,31 @@ export async function marcarSalida(req, res) {
 }
 
 /**
- * GET /api/asistencias/mias?empleado_id=1
- * Historial del empleado. Cuando se implemente JWT, el id saldrá del token.
+ * GET /api/asistencias/mias
+ * Historial del empleado autenticado.
+ * - EMPLEADO: siempre consulta su propio historial.
+ * - ADMIN_RRHH: debe indicar ?empleado_id=.
  */
 export async function mostrarMisAsistencias(req, res) {
     try {
-        const empleadoId = String(req.query.empleado_id ?? '').trim();
+        let empleadoId;
 
-        if (!empleadoId || !/^\d+$/.test(empleadoId) || empleadoId === '0') {
-            return res.status(400).json({
-                mensaje: 'El parámetro empleado_id es obligatorio por ahora (luego saldrá del JWT).'
-            });
+        if (req.usuario.rol === 'EMPLEADO') {
+            const propio = await obtenerEmpleadoPorUsuarioId(req.usuario.id);
+            if (!propio) {
+                return res.status(403).json({
+                    mensaje: 'La cuenta no está vinculada a un empleado. Contacte a Recursos Humanos.'
+                });
+            }
+            empleadoId = String(propio.id);
+        } else {
+            empleadoId = String(req.query.empleado_id ?? '').trim();
+
+            if (!empleadoId || !/^\d+$/.test(empleadoId) || empleadoId === '0') {
+                return res.status(400).json({
+                    mensaje: 'El parámetro empleado_id es obligatorio para el administrador.'
+                });
+            }
         }
 
         const empleado = await obtenerEmpleadoPorId(empleadoId);
@@ -410,7 +467,16 @@ export async function mostrarMisAsistencias(req, res) {
             return res.status(404).json({ mensaje: 'Empleado no encontrado.' });
         }
 
-        const filtros = { empleadoId };
+        const paginacion = parsearPaginacion(req.query);
+        if (paginacion.error) {
+            return res.status(400).json({ mensaje: paginacion.error });
+        }
+
+        const filtros = {
+            empleadoId,
+            limite: paginacion.limite,
+            offset: paginacion.offset
+        };
 
         if (req.query.fecha_desde !== undefined) {
             const fechaDesde = normalizarFecha(String(req.query.fecha_desde));
@@ -442,7 +508,7 @@ export async function mostrarMisAsistencias(req, res) {
             });
         }
 
-        const asistencias = await listarAsistencias(filtros);
+        const { datos, total } = await listarAsistencias(filtros);
 
         return res.json({
             empleado: {
@@ -451,8 +517,13 @@ export async function mostrarMisAsistencias(req, res) {
                 nombres: empleado.nombres,
                 apellidos: empleado.apellidos
             },
-            total: asistencias.length,
-            asistencias
+            ...respuestaPaginada(
+                'asistencias',
+                datos,
+                total,
+                paginacion.pagina,
+                paginacion.limite
+            )
         });
     } catch (error) {
         return responderError(error, res);

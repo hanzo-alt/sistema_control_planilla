@@ -5,8 +5,12 @@ import {
     actualizarPuesto,
     eliminarPuesto
 } from '../controllers/puesto.controller.js';
+import { verificarToken, permitirRoles } from '../middlewares/auth.middleware.js';
 
 const router = Router();
+
+// Catálogo administrativo: solo ADMIN_RRHH.
+router.use(verificarToken, permitirRoles('ADMIN_RRHH'));
 
 // Rutas montadas bajo /api/puestos en app.js
 router.get('/', mostrarPuestos);          // Listar todos (con filtros opcionales)

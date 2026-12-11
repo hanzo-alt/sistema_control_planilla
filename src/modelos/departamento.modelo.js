@@ -2,21 +2,39 @@ import pool from '../config/database.js'; // Pool de conexiones a MariaDB/MySQL
 
 /**
  * Obtiene los departamentos de la tabla `departamento`.
- * Si se envía el parámetro `buscar`, filtra por coincidencia en nombre o descripción.
+ * Si se envía `buscar`, filtra por coincidencia en nombre o descripción.
+ * Devuelve { datos, total } para que el controlador pueda paginar.
  */
-export async function listarDepartamentos(buscar = '') {
-    let sql = 'SELECT id, nombre, descripcion FROM departamento WHERE 1=1';
+export async function listarDepartamentos({ buscar = '', limite = 20, offset = 0 } = {}) {
+    const condiciones = [];
     const params = []; // Valores parametrizados para evitar inyección SQL
 
     if (buscar && String(buscar).trim() !== '') {
-        sql += ' AND (nombre LIKE ? OR descripcion LIKE ?)';
+        condiciones.push('(nombre LIKE ? OR descripcion LIKE ?)');
         const term = `%${String(buscar).trim()}%`;
         params.push(term, term);
     }
 
-    sql += ' ORDER BY id ASC';
-    const [filas] = await pool.query(sql, params);
-    return filas;
+    const where = condiciones.length > 0 ? `WHERE ${condiciones.join(' AND ')}` : '';
+
+    const [conteo] = await pool.execute(
+        `SELECT COUNT(*) AS total FROM departamento ${where}`,
+        params
+    );
+
+    const [filas] = await pool.execute(
+        `SELECT id, nombre, descripcion
+         FROM departamento
+         ${where}
+         ORDER BY id ASC
+         LIMIT ? OFFSET ?`,
+        [...params, limite, offset]
+    );
+
+    return {
+        datos: filas,
+        total: Number(conteo[0].total)
+    };
 }
 
 /**

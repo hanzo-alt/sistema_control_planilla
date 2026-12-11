@@ -1,58 +1,84 @@
 import pool from '../config/database.js';
 
-const SELECT_ASISTENCIA = `
-    SELECT
-        a.id,
-        a.empleado_id,
-        e.dni,
-        e.nombres,
-        e.apellidos,
-        a.fecha,
-        a.hora_entrada,
-        a.hora_salida,
-        a.horas_trabajadas,
-        a.horas_extra,
-        a.observacion,
-        a.created_at,
-        a.updated_at
+const CAMPOS_ASISTENCIA = `
+    a.id,
+    a.empleado_id,
+    e.dni,
+    e.nombres,
+    e.apellidos,
+    a.fecha,
+    a.hora_entrada,
+    a.hora_salida,
+    a.horas_trabajadas,
+    a.horas_extra,
+    a.observacion,
+    a.created_at,
+    a.updated_at
+`;
+
+const DESDE_ASISTENCIA = `
     FROM asistencia a
     INNER JOIN empleado e ON e.id = a.empleado_id
 `;
 
-export async function listarAsistencias(filtros = {}) {
+const SELECT_ASISTENCIA = `SELECT ${CAMPOS_ASISTENCIA} ${DESDE_ASISTENCIA}`;
+
+/**
+ * Lista asistencias con filtros y paginación.
+ * Devuelve { datos, total } para que el controlador pueda paginar.
+ */
+export async function listarAsistencias({
+    empleadoId,
+    fecha,
+    fechaDesde,
+    fechaHasta,
+    limite = 20,
+    offset = 0
+} = {}) {
     const condiciones = [];
     const valores = [];
 
-    if (filtros.empleadoId) {
+    if (empleadoId) {
         condiciones.push('a.empleado_id = ?');
-        valores.push(filtros.empleadoId);
+        valores.push(empleadoId);
     }
 
-    if (filtros.fecha) {
+    if (fecha) {
         condiciones.push('a.fecha = ?');
-        valores.push(filtros.fecha);
+        valores.push(fecha);
     }
 
-    if (filtros.fechaDesde) {
+    if (fechaDesde) {
         condiciones.push('a.fecha >= ?');
-        valores.push(filtros.fechaDesde);
+        valores.push(fechaDesde);
     }
 
-    if (filtros.fechaHasta) {
+    if (fechaHasta) {
         condiciones.push('a.fecha <= ?');
-        valores.push(filtros.fechaHasta);
+        valores.push(fechaHasta);
     }
 
     const where = condiciones.length > 0
         ? `WHERE ${condiciones.join(' AND ')}`
         : '';
 
-    const [filas] = await pool.execute(
-        `${SELECT_ASISTENCIA} ${where} ORDER BY a.fecha DESC, a.hora_entrada DESC`,
+    const [conteo] = await pool.execute(
+        `SELECT COUNT(*) AS total ${DESDE_ASISTENCIA} ${where}`,
         valores
     );
 
-    return filas;
+    const [filas] = await pool.execute(
+        `${SELECT_ASISTENCIA}
+         ${where}
+         ORDER BY a.fecha DESC, a.hora_entrada DESC
+         LIMIT ? OFFSET ?`,
+        [...valores, limite, offset]
+    );
+
+    return {
+        datos: filas,
+        total: Number(conteo[0].total)
+    };
 }
 
 export async function obtenerAsistenciaPorId(id) {

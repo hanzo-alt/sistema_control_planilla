@@ -6,7 +6,11 @@ import {
     eliminarPuesto as eliminarPuestoEnModelo
 } from '../modelos/puesto.modelo.js';
 import { obtenerDepartamentoPorId } from '../modelos/departamento.modelo.js'; // Verifica que el departamento exista
-import { parsearId } from '../utils/validacion.js';
+import {
+    parsearId,
+    parsearPaginacion,
+    respuestaPaginada
+} from '../utils/validacion.js';
 import { responderError } from '../utils/errores.js';
 
 /**
@@ -74,7 +78,16 @@ export async function mostrarPuestos(req, res) {
             return res.json({ puesto });
         }
 
-        const filtros = {};
+        const paginacion = parsearPaginacion(req.query);
+        if (paginacion.error) {
+            return res.status(400).json({ mensaje: paginacion.error });
+        }
+
+        const filtros = {
+            limite: paginacion.limite,
+            offset: paginacion.offset
+        };
+
         if (req.query.departamento_id !== undefined) {
             const departamentoId = parsearId(req.query.departamento_id);
             if (!departamentoId) {
@@ -84,14 +97,19 @@ export async function mostrarPuestos(req, res) {
         }
 
         if (req.query.buscar !== undefined && String(req.query.buscar).trim() !== '') {
-            filtros.buscar = String(req.query.buscar).trim();
+            const buscar = String(req.query.buscar).trim();
+            if (buscar.length > 60) {
+                return res.status(400).json({
+                    mensaje: 'El filtro buscar no puede superar los 60 caracteres.'
+                });
+            }
+            filtros.buscar = buscar;
         }
 
-        const puestos = await listarPuestosEnModelo(filtros);
-        return res.json({
-            total: puestos.length,
-            puestos
-        });
+        const { datos, total } = await listarPuestosEnModelo(filtros);
+        return res.json(
+            respuestaPaginada('puestos', datos, total, paginacion.pagina, paginacion.limite)
+        );
     } catch (error) {
         return responderError(error, res);
     }

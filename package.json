@@ -1,9 +1,12 @@
 {
   "name": "sistema_control_planilla",
   "version": "1.0.0",
-  "description": "## Descripción del proyecto",
+  "description": "API REST para control de asistencia y planilla con JWT, roles y transacciones.",
   "main": "server.js",
   "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
   "directories": {
     "doc": "docs"
   },
@@ -29,6 +32,7 @@
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "express-validator": "^7.3.2",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "mysql2": "^3.24.6"
   },
